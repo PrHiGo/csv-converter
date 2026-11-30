@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Time report to Hogia XML</title>
+
+    <style>
+      :root {
+        --background: #f3f4f6;
+        --surface: #ffffff;
+        --bar: #0f3f3c;
+        --on-bar: #ffffff;
+        --on-bar-muted: #b8d3cf;
+        --accent: #0f5e5a;
+        --accent-hover: #0b4a47;
+        --accent-tint: #e7f1ef;
+        --on-accent: #ffffff;
+        --text: #1b2421;
+        --muted: #5b6664;
+        --line: #d6dbdd;
+        --line-strong: #aeb8b9;
+        --ok: #1f6b3a;
+        --ok-tint: #e8f3ec;
+        --error: #b3261e;
+        --error-tint: #fcebea;
+        --focus: #b86e00;
+        color-scheme: light;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --background: #111514;
+          --surface: #1a1f1e;
+          --bar: #17201e;
+          --on-bar: #e4e9e8;
+          --on-bar-muted: #8fa9a4;
+          --accent: #7fcfc4;
+          --accent-hover: #9adbd2;
+          --accent-tint: #1d2e2b;
+          --on-accent: #0f1a18;
+          --text: #e4e9e8;
+          --muted: #9ba7a5;
+          --line: #2d3634;
+          --line-strong: #4a5654;
+          --ok: #86d19c;
+          --ok-tint: #16291d;
+          --error: #f2a39c;
+          --error-tint: #35201f;
+          --focus: #f0b45a;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme="dark"] {
+        --background: #111514;
+        --surface: #1a1f1e;
+        --bar: #17201e;
+        --on-bar: #e4e9e8;
+        --on-bar-muted: #8fa9a4;
+        --accent: #7fcfc4;
+        --accent-hover: #9adbd2;
+        --accent-tint: #1d2e2b;
+        --on-accent: #0f1a18;
+        --text: #e4e9e8;
+        --muted: #9ba7a5;
+        --line: #2d3634;
+        --line-strong: #4a5654;
+        --ok: #86d19c;
+        --ok-tint: #16291d;
+        --error: #f2a39c;
+        --error-tint: #35201f;
+        --focus: #f0b45a;
+        color-scheme: dark;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: inherit;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      body {
+        margin: 0;
+        background: var(--background);
+        color: var(--text);
+        font:
+          15px/1.55 "Segoe UI Variable Text",
+          "Segoe UI",
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      svg {
+        flex: none;
+      }
+
+      .app-bar {
+        background: var(--bar);
+        color: var(--on-bar);
+        border-bottom: 1px solid var(--line);
+      }
+      .app-bar-inner {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 0.85rem 1.25rem;
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+      }
+      .app-name {
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .app-context {
+        color: var(--on-bar-muted);
+        margin-left: auto;
+        font-size: 0.875rem;
+      }
+
+      main {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem 3rem;
+      }
+      h1 {
+        font-size: 1.5rem;
+        line-height: 1.25;
+        font-weight: 600;
+        margin: 0 0 0.35rem;
+      }
+      .lead {
+        color: var(--muted);
+        margin: 0 0 1.75rem;
+        max-width: 38rem;
+      }
+
+      .timesheet {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+        background: var(--surface);
+        border: 1.5px dashed var(--line-strong);
+        border-radius: 6px;
+        padding: 1.75rem 1.5rem;
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          background-color 0.15s;
+      }
+      .timesheet:hover {
+        border-color: var(--accent);
+      }
+      .timesheet.drag-over {
+        border-color: var(--accent);
+        border-style: solid;
+        background: var(--accent-tint);
+      }
+      .timesheet:focus-within {
+        outline: 3px solid var(--focus);
+        outline-offset: 3px;
+      }
+      .timesheet input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      .drop-icon {
+        display: grid;
+        place-items: center;
+        width: 3rem;
+        height: 3rem;
+        border-radius: 50%;
+        background: var(--accent-tint);
+        color: var(--accent);
+        flex: none;
+      }
+      .drop-title {
+        display: block;
+        font-size: 1.05rem;
+        font-weight: 600;
+      }
+      .drop-hint {
+        display: block;
+        color: var(--muted);
+      }
+      .drop-hint u {
+        color: var(--accent);
+        text-underline-offset: 2px;
+      }
+      .drop-format {
+        display: block;
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin-top: 0.35rem;
+      }
+
+      .result {
+        margin-top: 1.25rem;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--line-strong);
+        border-radius: 6px;
+        padding: 1.25rem 1.5rem;
+      }
+      .result[hidden] {
+        display: none;
+      }
+      .result.ok {
+        border-left-color: var(--ok);
+      }
+      .result.error {
+        border-left-color: var(--error);
+        background: var(--error-tint);
+      }
+      .result h2 {
+        font-size: 1.05rem;
+        font-weight: 600;
+        margin: 0 0 0.85rem;
+      }
+      .result.ok h2 {
+        color: var(--ok);
+      }
+      .result.error h2 {
+        color: var(--error);
+      }
+      .result p {
+        margin: 0;
+      }
+      .result dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.35rem 1.5rem;
+        margin: 0 0 1.25rem;
+        padding: 0.85rem 0;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        font-variant-numeric: tabular-nums;
+      }
+      .result dt {
+        color: var(--muted);
+      }
+      .result dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+
+      button {
+        font: inherit;
+        font-weight: 600;
+        background: var(--accent);
+        color: var(--on-accent);
+        border: 0;
+        border-radius: 4px;
+        padding: 0.6rem 1.15rem;
+        cursor: pointer;
+        transition: background-color 0.15s;
+      }
+      button:hover {
+        background: var(--accent-hover);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 3px;
+      }
+
+      details {
+        margin-top: 1rem;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      summary:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      pre {
+        background: var(--background);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 1rem;
+        overflow-x: auto;
+        max-height: 22rem;
+        font-size: 0.8rem;
+        line-height: 1.5;
+      }
+
+      .privacy {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        margin-top: 2.5rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .privacy svg {
+        margin-top: 0.2rem;
+      }
+
+      @media (max-width: 30rem) {
+        .timesheet {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .app-context {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .timesheet,
+        button {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-bar">
+      <div class="app-bar-inner">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="4" y="3" width="16" height="18" rx="2" />
+          <path d="M8 8h8M8 12h8M8 16h5" />
+        </svg>
+        <span class="app-name">Time report to Hogia XML</span>
+      </div>
+    </header>
+
+    <main>
+      <h1>Convert a time report</h1>
+      <p class="lead">
+        Turn an exported time report from (CSV) into an XML file that can be
+        imported into Hogia Lön Plus.
+      </p>
+
+      <label class="timesheet" id="timesheet">
+        <input type="file" id="file-input" accept=".csv,text/csv" />
+        <span class="drop-icon" aria-hidden="true">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 15V4M7 9l5-5 5 5" />
+            <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </span>
+        <span>
+          <span class="drop-title">Drop the CSV file here</span>
+          <span class="drop-hint"
+            >or <u>choose a file</u> from your computer</span
+          >
+          <span class="drop-format"
+            >Columns: employmentNumber, workedTime, date</span
+          >
+        </span>
+      </label>
+
+      <section class="result" id="result" hidden aria-live="polite"></section>
+
+      <p class="privacy">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="5" y="11" width="14" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+        <span
+          >The file is processed only in this browser. Nothing is sent over the
+          internet, and the page works offline.</span
+        >
+      </p>
+    </main>
+
+    <script>
+      // ---------------------------------------------------------------------------
+      // Settings
+      // ---------------------------------------------------------------------------
+
+      const inputDelimiter = ",";
+      const outputFileSuffix = "_converted.xml";
+
+      const payTypeCode = "L";
+      const payTypeId = "10";
+
+      const namespace = "http://www.hogia.se/XMLSchemas/pa";
+      const lineEnding = "\r\n";
+
+      const mapping = [
+        ["employmentId", (row) => row.column("employmentNumber")],
+        ["payTypeCode", (row) => payTypeCode],
+        ["payTypeId", (row) => payTypeId],
+        ["quantity", (row) => row.column("workedTime")],
+        ["periodStartDate", (row) => row.column("date")],
+        ["periodEndDate", (row) => row.column("date")],
+      ];
+
+      // ---------------------------------------------------------------------------
+      // Program flow
+      // ---------------------------------------------------------------------------
+
+      function convert(csvText) {
+        const lines = readInput(csvText);
+        const columnIndex = parseHeader(lines[0]);
+        const { instructions, dates } = parseRows(lines, columnIndex);
+        const period = getPayPeriod(dates);
+        const xml = buildDocument(instructions, period);
+
+        return {
+          xml,
+          count: instructions.length,
+          from: formatPeriodDate(period.start),
+          to: formatPeriodDate(period.end),
+        };
+      }
+
+      // ---------------------------------------------------------------------------
+      // Steps
+      // ---------------------------------------------------------------------------
+
+      function readInput(csvText) {
+        const lines = csvText.replace(/^\uFEFF/, "").split(/\r?\n/);
+        if (lines[0].trim() === "") throw new Error("The file is empty.");
+        return lines;
+      }
+
+      function parseHeader(headerLine) {
+        const columnIndex = new Map();
+        headerLine.split(inputDelimiter).forEach((rawName, index) => {
+          const name = rawName.trim();
+          if (name !== "" && columnIndex.has(name)) {
+            throw new Error(
+              `The column “${name}” appears twice in the header row.`,
+            );
+          }
+          columnIndex.set(name, index);
+        });
+        return columnIndex;
+      }
+
+      function parseRows(lines, columns) {
+        const instructions = [];
+        const dates = [];
+
+        for (let index = 1; index < lines.length; index++) {
+          if (lines[index].trim() === "") continue;
+
+          const lineNumber = index + 1;
+          const row = parseRow(lines[index], columns, lineNumber);
+          dates.push(parseDate(row, lineNumber));
+          instructions.push(buildInstruction(row));
+        }
+
+        if (instructions.length === 0)
+          throw new Error("The file contains no time rows.");
+        return { instructions, dates };
+      }
+
+      function parseRow(line, columns, lineNumber) {
+        const fields = line.split(inputDelimiter);
+
+        if (fields.slice(columns.size).some((field) => field.trim() !== "")) {
+          throw new Error(
+            `Row ${lineNumber} has more columns than the header row. ` +
+              'Does a value contain a comma (e.g. "7,5")?',
+          );
+        }
+
+        return new Row(fields, columns, lineNumber);
+      }
+
+      function parseDate(row, lineNumber) {
+        const text = row.column("date");
+        const invalidDate = new Error(
+          `Row ${lineNumber} has an invalid date: “${text}”. The format must be YYYY-MM-DD.`,
+        );
+
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+        if (!match) throw invalidDate;
+
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+
+        if (
+          month < 1 ||
+          month > 12 ||
+          day < 1 ||
+          day > daysInMonth(year, month)
+        ) {
+          throw invalidDate;
+        }
+
+        return { year, month, day, key: year * 10000 + month * 100 + day };
+      }
+
+      function daysInMonth(year, month) {
+        return new Date(Date.UTC(year, month, 0)).getUTCDate();
+      }
+
+      function buildInstruction(row) {
+        return mapping.map(([element, value]) => [element, value(row)]);
+      }
+
+      function getPayPeriod(dates) {
+        const sorted = [...dates].sort((a, b) => a.key - b.key);
+        const earliest = sorted[0];
+        const latest = sorted[sorted.length - 1];
+
+        return {
+          start: { year: earliest.year, month: earliest.month, day: 1 },
+          end: {
+            year: latest.year,
+            month: latest.month,
+            day: daysInMonth(latest.year, latest.month),
+          },
+        };
+      }
+
+      function formatPeriodDate(date) {
+        return `${date.month}/${date.day}/${date.year}`;
+      }
+
+      function buildDocument(instructions, period) {
+        const from = formatPeriodDate(period.start);
+        const to = formatPeriodDate(period.end);
+        const lines = [];
+
+        lines.push('<?xml version="1.0" encoding="iso-8859-1"?>');
+        lines.push(
+          `<PayRoll xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="${namespace}">`,
+        );
+        lines.push("  <FileInfo>");
+        lines.push(`    <message>From: ${from} To: ${to}</message>`);
+        lines.push("  </FileInfo>");
+
+        for (const instruction of instructions) {
+          lines.push("  <PayTypeInstruction>");
+          for (const [element, value] of instruction) {
+            lines.push(`    <${element}>${escapeXml(value)}</${element}>`);
+          }
+          lines.push("  </PayTypeInstruction>");
+        }
+
+        lines.push("</PayRoll>");
+        return lines.join(lineEnding);
+      }
+
+      function escapeXml(text) {
+        let out = "";
+        for (const char of String(text)) {
+          const code = char.codePointAt(0);
+          if (char === "&") out += "&amp;";
+          else if (char === "<") out += "&lt;";
+          else if (char === ">") out += "&gt;";
+          else if (code > 255) out += `&#x${code.toString(16).toUpperCase()};`;
+          else out += char;
+        }
+        return out;
+      }
+
+      function toLatin1(text) {
+        const bytes = new Uint8Array(text.length);
+        for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+        return bytes;
+      }
+
+      function readText(buffer) {
+        try {
+          return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+        } catch {
+          return new TextDecoder("windows-1252").decode(buffer);
+        }
+      }
+
+      // ---------------------------------------------------------------------------
+      // Types
+      // ---------------------------------------------------------------------------
+
+      class Row {
+        constructor(fields, columnIndex, lineNumber) {
+          this.fields = fields;
+          this.columnIndex = columnIndex;
+          this.lineNumber = lineNumber;
+        }
+
+        column(name) {
+          if (!this.columnIndex.has(name)) {
+            throw new Error(
+              `The column “${name}” is not in the CSV file. Check that the correct file was selected.`,
+            );
+          }
+
+          const index = this.columnIndex.get(name);
+          if (index >= this.fields.length) {
+            throw new Error(
+              `Row ${this.lineNumber} has fewer columns than the header row.`,
+            );
+          }
+
+          return this.fields[index].trim();
+        }
+      }
+
+      // ---------------------------------------------------------------------------
+      // The page
+      // ---------------------------------------------------------------------------
+
+      const timesheet = document.getElementById("timesheet");
+      const fileInput = document.getElementById("file-input");
+      const result = document.getElementById("result");
+
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files.length) handleFile(fileInput.files[0]);
+        fileInput.value = "";
+      });
+
+      timesheet.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        timesheet.classList.add("drag-over");
+      });
+      timesheet.addEventListener("dragleave", () =>
+        timesheet.classList.remove("drag-over"),
+      );
+      timesheet.addEventListener("drop", (event) => {
+        event.preventDefault();
+        timesheet.classList.remove("drag-over");
+        if (event.dataTransfer.files.length)
+          handleFile(event.dataTransfer.files[0]);
+      });
+
+      window.addEventListener("dragover", (event) => event.preventDefault());
+      window.addEventListener("drop", (event) => event.preventDefault());
+
+      async function handleFile(file) {
+        try {
+          const text = readText(await file.arrayBuffer());
+          const { xml, count, from, to } = convert(text);
+          const fileName = file.name.replace(/\.[^.]*$/, "") + outputFileSuffix;
+          showResult(file.name, fileName, xml, count, from, to);
+        } catch (error) {
+          showError(file.name, error.message);
+        }
+      }
+
+      function showResult(inputName, fileName, xml, count, from, to) {
+        result.className = "result ok";
+        result.innerHTML = "";
+
+        const heading = element(
+          "h2",
+          `${count} ${count === 1 ? "row" : "rows"} converted`,
+        );
+        const facts = document.createElement("dl");
+        for (const [label, value] of [
+          ["File", inputName],
+          ["Period", `${from} to ${to}`],
+          ["File name", fileName],
+        ]) {
+          facts.append(element("dt", label), element("dd", value));
+        }
+
+        const button = element("button", "Save XML file");
+        button.type = "button";
+        button.addEventListener("click", () =>
+          saveFile(fileName, toLatin1(xml)),
+        );
+
+        const preview = document.createElement("details");
+        preview.append(
+          element("summary", "Show XML contents"),
+          element("pre", xml),
+        );
+
+        result.append(heading, facts, button, preview);
+        result.hidden = false;
+        button.focus();
+      }
+
+      function showError(inputName, message) {
+        result.className = "result error";
+        result.innerHTML = "";
+        result.append(
+          element("h2", `Could not convert ${inputName}`),
+          element("p", message),
+        );
+        result.hidden = false;
+      }
+
+      function saveFile(fileName, bytes) {
+        const blob = new Blob([bytes], { type: "application/xml" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function element(tag, text) {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        return node;
+      }
+    </script>
+  </body>
+</html>
